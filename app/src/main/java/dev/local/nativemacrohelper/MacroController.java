@@ -21,9 +21,14 @@ final class MacroController {
     static String provider(Context c) {
         String saved = prefs(c).getString("provider", XIAOMI);
         if (installed(c, saved)) return saved;
-        if (installed(c, XIAOMI)) return XIAOMI;
-        if (installed(c, SHARK)) return SHARK;
+        if (!XIAOMI.equals(saved) && installed(c, XIAOMI)) return XIAOMI;
+        if (!SHARK.equals(saved) && installed(c, SHARK)) return SHARK;
         return "";
+    }
+
+    private static String sessionProvider(Context c) {
+        String previous = prefs(c).getString("lastProvider", "");
+        return previous.isEmpty() ? provider(c) : previous;
     }
 
     static String label(Context c, String pkg) {
@@ -92,7 +97,7 @@ final class MacroController {
         if (game == null || !game.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) return DiagnosticTrace.result("INVALID_INPUT", "请输入有效的应用包名");
         DiagnosticTrace.step(c, "RESOLVE_PROVIDER");
         String target = "panel".equals(action) && game.equals(prefs(c).getString("lastGame", ""))
-                ? prefs(c).getString("lastProvider", provider(c)) : provider(c);
+                ? sessionProvider(c) : provider(c);
         DiagnosticTrace.target(target);
         if (target.isEmpty()) return DiagnosticTrace.result("NO_PROVIDER", "未检测到小米或黑鲨原生宏组件");
         String key = target + game + action;
@@ -112,7 +117,9 @@ final class MacroController {
             }
             log(c, "调用 startForegroundService target=" + target + "/.MainService gamePackage=" + game + " clickIcon=" + action.equals("panel"));
             DiagnosticTrace.step(c, "NATIVE_START");
+            DiagnosticTrace.nativeRequest(c, service);
             ComponentName started = c.startForegroundService(service);
+            DiagnosticTrace.nativeReturned(started);
             if (started == null) return DiagnosticTrace.result("NATIVE_NULL", "原生宏启动返回空值；请查看诊断建议");
             if ("launch".equals(action)) { lastKey = key; lastRequest = now; }
             prefs(c).edit().putString("lastGame", game).putString("lastProvider", target).apply();
@@ -130,7 +137,7 @@ final class MacroController {
     }
 
     private static String stop(Context c) {
-        String target = prefs(c).getString("lastProvider", provider(c));
+        String target = sessionProvider(c);
         DiagnosticTrace.target(target);
         String error = "";
         try {

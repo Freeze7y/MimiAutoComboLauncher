@@ -12,12 +12,12 @@ classes = out / 'classes'
 classes.mkdir(parents=True)
 stubs = {
 'android/graphics/drawable/Icon.java': 'package android.graphics.drawable; import android.content.Context; public class Icon { public static Icon createWithResource(Context c,int r){ return new Icon(); } }',
-'android/content/ComponentName.java': '''package android.content; public class ComponentName { public String pkg, cls; public ComponentName(String p,String c){pkg=p;cls=c;} }''',
-'android/content/Intent.java': '''package android.content; import java.util.*; public class Intent { public static final int FLAG_ACTIVITY_NEW_TASK=0x10000000; public ComponentName component; public String action; public int flags; public Map<String,Object> extras=new HashMap<>(); public Intent(){} public Intent(Context c,Class<?> k){component=new ComponentName("dev.local.nativemacrohelper",k.getName());} public Intent setComponent(ComponentName n){component=n;return this;} public Intent putExtra(String k,String v){extras.put(k,v);return this;} public Intent putExtra(String k,boolean v){extras.put(k,v);return this;} public String getStringExtra(String k){return (String)extras.get(k);} public Intent setAction(String a){action=a;return this;} public String getAction(){return action;} public Intent addFlags(int f){flags|=f;return this;} }''',
+'android/content/ComponentName.java': '''package android.content; public class ComponentName { public String pkg, cls; public ComponentName(String p,String c){pkg=p;cls=c;} public String flattenToShortString(){return pkg+"/"+cls;} }''',
+'android/content/Intent.java': '''package android.content; import java.util.*; public class Intent { public static final int FLAG_ACTIVITY_NEW_TASK=0x10000000; public ComponentName component; public String action; public int flags; public Map<String,Object> extras=new HashMap<>(); public ComponentName getComponent(){return component;} public int getFlags(){return flags;} public boolean getBooleanExtra(String k,boolean d){Object v=extras.get(k);return v instanceof Boolean?(Boolean)v:d;} public Intent(){} public Intent(Context c,Class<?> k){component=new ComponentName("dev.local.nativemacrohelper",k.getName());} public Intent setComponent(ComponentName n){component=n;return this;} public Intent putExtra(String k,String v){extras.put(k,v);return this;} public Intent putExtra(String k,boolean v){extras.put(k,v);return this;} public String getStringExtra(String k){return (String)extras.get(k);} public Intent setAction(String a){action=a;return this;} public String getAction(){return action;} public Intent addFlags(int f){flags|=f;return this;} }''',
 'android/content/SharedPreferences.java': '''package android.content; import java.util.*; public class SharedPreferences { public Map<String,String> data=new HashMap<>(); public String getString(String k,String d){return data.getOrDefault(k,d);} public Editor edit(){return new Editor();} public class Editor {public Editor putString(String k,String v){data.put(k,v);return this;} public void apply(){}} }''',
 'android/content/Context.java': '''package android.content; import android.app.*; import android.content.pm.*; import java.util.*; public class Context { public final List<String> events=new ArrayList<>(); public final List<Intent> starts=new ArrayList<>(); public SharedPreferences prefs=new SharedPreferences(); public PackageManager pm=new PackageManager(); public NotificationManager nm=new NotificationManager(); public boolean denyVendor=false, denyHelper=false, missingVendorService=false, stopResult=true, denyStop=false; public SharedPreferences getSharedPreferences(String n,int m){return prefs;} public PackageManager getPackageManager(){return pm;} public <T>T getSystemService(Class<T> k){return k.cast(nm);} public ComponentName startForegroundService(Intent i){events.add("start:"+i.component.cls); starts.add(i); if((denyVendor && i.component.pkg.equals("com.xiaomi.macro")) || (denyHelper && i.component.cls.endsWith("MacroSessionService")))throw new SecurityException("denied"); if(missingVendorService && i.component.pkg.equals("com.xiaomi.macro"))return null; return i.component;} public void startActivity(Intent i){events.add("activity:"+i.component.pkg);} public boolean stopService(Intent i){events.add("stop:"+i.component.cls);if(denyStop && i.component.pkg.equals("com.xiaomi.macro"))throw new SecurityException("stop denied");return stopResult;} }''',
 'android/content/BroadcastReceiver.java': '''package android.content; public abstract class BroadcastReceiver {public abstract void onReceive(Context c,Intent i);}''',
-'android/content/pm/PackageManager.java': '''package android.content.pm; import android.content.*; public class PackageManager {public boolean missingLaunch=false; public ApplicationInfo getApplicationInfo(String p,int f)throws NameNotFoundException{if(p.equals("com.blackshark.macro"))throw new NameNotFoundException();return new ApplicationInfo();} public Intent getLaunchIntentForPackage(String p){if(missingLaunch)return null;return new Intent().setComponent(new ComponentName(p,"Main"));} public static class NameNotFoundException extends Exception{} }''',
+'android/content/pm/PackageManager.java': '''package android.content.pm; import android.content.*; public class PackageManager {public boolean missingLaunch=false, hasShark=false; public ApplicationInfo getApplicationInfo(String p,int f)throws NameNotFoundException{if(p.equals("com.blackshark.macro") && !hasShark)throw new NameNotFoundException();return new ApplicationInfo();} public Intent getLaunchIntentForPackage(String p){if(missingLaunch)return null;return new Intent().setComponent(new ComponentName(p,"Main"));} public static class NameNotFoundException extends Exception{} }''',
 'android/content/pm/ApplicationInfo.java': '''package android.content.pm; public class ApplicationInfo {public CharSequence loadLabel(PackageManager p){return "Game";}}''',
 'android/content/pm/ServiceInfo.java': '''package android.content.pm; public class ServiceInfo {public static final int FOREGROUND_SERVICE_TYPE_SPECIAL_USE=1073741824;}''',
 'android/os/SystemClock.java': '''package android.os; public class SystemClock {public static long now=10000;public static long elapsedRealtime(){return now;}}''',
@@ -31,7 +31,7 @@ stubs = {
 'android/widget/Toast.java': '''package android.widget;import android.content.*;public class Toast{public static final int LENGTH_LONG=1;public static Toast makeText(Context c,String m,int d){return new Toast();}public void show(){}}''',
 'dev/local/nativemacrohelper/R.java': '''package dev.local.nativemacrohelper;public class R{public static class drawable{public static int ic_notification=1,brand_image=2;}}''',
 }
-stubs['dev/local/nativemacrohelper/DiagnosticSnapshot.java'] = 'package dev.local.nativemacrohelper;import android.content.Context;class DiagnosticSnapshot {static String capture(Context c,String game){return "snapshot-at-"+android.os.SystemClock.elapsedRealtime();}}'
+stubs['dev/local/nativemacrohelper/DiagnosticSnapshot.java'] = 'package dev.local.nativemacrohelper;import android.content.Context;class DiagnosticSnapshot {static String runtime(Context c){return "runtime-only";} static String capture(Context c,String game){return "snapshot-at-"+android.os.SystemClock.elapsedRealtime();}}'
 for name, code in stubs.items():
     path = src / name
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -112,6 +112,7 @@ public class Regression {
    MacroController.execute(diagnosticNull,game,"prepare");
    check(diagnosticNull.prefs.getString("lastResult","").contains("空值"),"persist null result for advice");
    check(diagnosticNull.prefs.getString("log","").contains("结果"),"null result recorded");
+   check(diagnosticNull.prefs.getString("diagnosticLatest", "").contains("返回组件：null"),"null retained in exported wire evidence");
    Context noLaunch=new Context();noLaunch.pm.missingLaunch=true;
    MacroController.execute(noLaunch,game,"launch");
    check(noLaunch.prefs.getString("log","").contains("找不到该应用的启动入口"),"missing launch reason recorded");
@@ -128,6 +129,10 @@ public class Regression {
    check(diagCleanup.prefs.getString("diagnosticFailure","").contains("失败时状态"),"failure snapshot stored");
    check(diagCleanup.prefs.getString("lastResult","").contains("空值"),"retain diagnostic outcome after stop");
    String evidence=diagCleanup.prefs.getString("diagnosticFailure","");
+   String exported=DiagnosticTrace.report(diagCleanup);
+   check(exported.indexOf("NATIVE_NULL")==exported.lastIndexOf("NATIVE_NULL") && exported.contains("失败时状态"),"merge repeated probe failure without losing snapshot");
+   diagCleanup.prefs.edit().putString("displayObservation","old-id / previous").apply();
+   check(DiagnosticTrace.report(diagCleanup).contains("历史用户观察"),"label stale observation");
    tick();diagCleanup.missingVendorService=false;DiagnosticRun.run(diagCleanup,game);
    check(diagCleanup.prefs.getString("diagnosticFailure","").equals(evidence),"later success preserves historical failure evidence");
    check(!DiagnosticTrace.active(),"trace cleared after operation");
@@ -142,6 +147,7 @@ public class Regression {
    check(exceptionTrace.prefs.getString("diagnosticFailure","").contains("SECURITY_EXCEPTION"),"typed exception classification");
    check(exceptionTrace.prefs.getString("diagnosticFailure","").contains("MacroController.executeInternal"),"useful stack retained");
    check(exceptionTrace.prefs.getString("diagnosticFailure","").contains("NATIVE_START"),"exception tied to correct step");
+   check(exceptionTrace.prefs.getString("diagnosticLatest", "").contains("调用未返回"),"exception never marked accepted");
    String first=exceptionTrace.prefs.getString("diagnosticLatest","");MacroController.execute(exceptionTrace,game,"panel");
    check(!first.equals(exceptionTrace.prefs.getString("diagnosticLatest","")),"unique IDs within same clock tick");
    DiagnosticTrace.clear(exceptionTrace);
@@ -157,6 +163,27 @@ public class Regression {
    Context noGame=new Context();DiagnosticRun.run(noGame,"");
    check(noGame.starts.isEmpty(),"no-game diagnosis does not start vendor");
    check(noGame.events.contains("stop:dev.local.nativemacrohelper.MacroSessionService"),"no-game diagnosis still cleans session");
+   for(String vendor:new String[]{MacroController.XIAOMI,MacroController.SHARK}) {
+    Context probe=new Context();probe.pm.hasShark=true;probe.prefs.edit().putString("provider",vendor).apply();
+    MacroController.execute(probe,game,"prepare"); Intent init=probe.starts.get(0);
+    check(init.component.pkg.equals(vendor),"selected vendor init");
+    check(init.getAction()==null && init.getFlags()==0,"no speculative action or flags");
+    check(init.extras.size()==2 && Boolean.FALSE.equals(init.extras.get("clickIcon")),"prepare exact extras");
+    new MacroReceiver().onReceive(probe,new Intent().setAction("panel").putExtra("game",game));
+    Intent panel=probe.starts.get(1);
+    check(panel.component.pkg.equals(vendor) && Boolean.TRUE.equals(panel.extras.get("clickIcon")),"notification panel wire");
+    check(panel.extras.size()==2 && panel.getAction()==null && panel.getFlags()==0,"panel protocol preserved");
+    MacroSessionService uiService=new MacroSessionService();uiService.pm.hasShark=true;uiService.prefs=probe.prefs;
+    uiService.onStartCommand(new Intent().putExtra("game",game).putExtra("command","panel"),0,99);
+    Intent uiPanel=uiService.starts.get(0);
+    check(uiPanel.component.pkg.equals(panel.component.pkg) && uiPanel.extras.equals(panel.extras),"UI service and notification use identical wire protocol");
+    check(uiPanel.getAction()==null && uiPanel.getFlags()==0,"UI panel does not invent flags");
+    String report=DiagnosticTrace.report(probe);
+    check(report.contains("extras={gamePackage:String="+game+",clickIcon:boolean=true}"),"actual typed extras in exported report");
+    check(report.contains("返回组件："+vendor+"/"),"actual return component retained");
+    check(report.contains("服务运行=未知") && report.contains("窗口显示=未知"),"do not equate accepted request with display");
+    check(report.contains("runtime-only"),"caller-time snapshot retained");
+   }
    check(ReleaseVersion.newer("v1.10.0","1.2.0"),"numeric minor version");
    check(!ReleaseVersion.newer("v1.2.0","1.2.0"),"same version");
    check(!ReleaseVersion.newer("v1.1.9","1.2.0"),"older release");

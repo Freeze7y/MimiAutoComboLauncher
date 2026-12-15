@@ -262,9 +262,8 @@ public final class MainActivity extends Activity {
 
     private void runCommand(String game, String action) {
         pendingGame = game; pendingAction = action;
-        if (!missingRuntimePermissions().isEmpty()) {
-            requestPermissions(missingRuntimePermissions().toArray(new String[0]), 1);
-        } else if (!notificationsReady()) {
+        if (requestMissingPermissions()) return;
+        if (!notificationsReady()) {
             notificationSettingsPrompt();
         } else {
             submitPending();
@@ -277,7 +276,7 @@ public final class MainActivity extends Activity {
         pendingGame = null; pendingAction = null;
         String provider = MacroController.provider(this);
         if (!"stop".equals(action) && NativeOverlayPermission.check(this, provider) == NativeOverlayPermission.State.DENIED) {
-            nativeOverlayPrompt(provider);
+            nativeOverlayPrompt(provider, NativeOverlayPermission.State.DENIED);
             return;
         }
         String result = MacroController.request(this, game, action);
@@ -293,6 +292,13 @@ public final class MainActivity extends Activity {
         } else if (notificationsReady()) {
             if (pendingGame != null) submitPending(); else toast("所需运行时权限已就绪");
         } else notificationSettingsPrompt();
+    }
+
+    private boolean requestMissingPermissions() {
+        List<String> missing = missingRuntimePermissions();
+        if (missing.isEmpty()) return false;
+        requestPermissions(missing.toArray(new String[0]), 1);
+        return true;
     }
 
     private List<String> missingRuntimePermissions() {
@@ -320,24 +326,23 @@ public final class MainActivity extends Activity {
             + "\n\n小米的自启动、后台限制和桌面快捷方式属于系统特殊设置，不能用普通权限弹窗代为开启。";
         new AlertDialog.Builder(this).setTitle("权限检查").setMessage(message)
             .setPositiveButton("检查并申请", (d, n) -> {
-                List<String> missing = missingRuntimePermissions();
-                if (!missing.isEmpty()) requestPermissions(missing.toArray(new String[0]), 1);
-                else if (!notificationsReady()) notificationSettingsPrompt();
-                else if (NativeOverlayPermission.check(this, provider) != NativeOverlayPermission.State.ALLOWED
-                        && NativeOverlayPermission.check(this, provider) != NativeOverlayPermission.State.MISSING) nativeOverlayPrompt(provider);
+                if (requestMissingPermissions()) return;
+                if (!notificationsReady()) { notificationSettingsPrompt(); return; }
+                NativeOverlayPermission.State state = NativeOverlayPermission.check(this, provider);
+                if (state == NativeOverlayPermission.State.DENIED || state == NativeOverlayPermission.State.UNKNOWN)
+                    nativeOverlayPrompt(provider, state);
                 else toast("所需运行时权限已就绪");
             })
             .setNeutralButton("权限设置", (d, n) -> new AlertDialog.Builder(this).setTitle("选择应用")
                 .setItems(new String[]{"米米权限设置", "系统自动连招悬浮窗"}, (dialog, which) -> {
-                    if (which == 1) nativeOverlayPrompt(provider);
+                    if (which == 1) nativeOverlayPrompt(provider, NativeOverlayPermission.check(this, provider));
                     else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         android.net.Uri.parse("package:" + getPackageName())));
                 }).show())
             .setNegativeButton("关闭", null).show();
     }
 
-    private void nativeOverlayPrompt(String provider) {
-        NativeOverlayPermission.State state = NativeOverlayPermission.check(this, provider);
+    private void nativeOverlayPrompt(String provider, NativeOverlayPermission.State state) {
         if (state == NativeOverlayPermission.State.MISSING) { toast("未找到原生宏组件"); return; }
         new AlertDialog.Builder(this).setTitle("系统自动连招悬浮窗")
             .setMessage(NativeOverlayPermission.describe(state) + "\n\n请为“自动连招”（" + provider
@@ -437,9 +442,7 @@ public final class MainActivity extends Activity {
             }
         } else if (!MacroController.prefs(this).getBoolean("permissionIntro103", false)) {
             MacroController.prefs(this).edit().putBoolean("permissionIntro103", true).apply();
-            List<String> missing = missingRuntimePermissions();
-            if (!missing.isEmpty()) requestPermissions(missing.toArray(new String[0]), 1);
-            else permissionOverview();
+            if (!requestMissingPermissions()) permissionOverview();
         }
     }
     @Override protected void onNewIntent(Intent i) {

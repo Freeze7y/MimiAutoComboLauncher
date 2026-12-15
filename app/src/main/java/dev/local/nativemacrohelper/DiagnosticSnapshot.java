@@ -11,7 +11,7 @@ final class DiagnosticSnapshot {
         try { return captureInternal(c, game); }
         catch (RuntimeException e) { return "快照部分不可用：" + e; }
     }
-    private static String captureInternal(Context c, String game) {
+    static String runtime(Context c) {
         StringBuilder b = new StringBuilder("主界面状态=").append(DiagnosticTrace.activityState)
             .append(" SDK=").append(Build.VERSION.SDK_INT).append(" PID=").append(android.os.Process.myPid()).append('\n');
         try {
@@ -27,6 +27,10 @@ final class DiagnosticSnapshot {
             if (!nm.areNotificationsEnabled() || (channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE)) b.append("建议：打开助手通知或 controls 频道，否则通知快捷入口不可见。\n");
             b.append("助手通知允许=").append(nm.areNotificationsEnabled()).append(" controls重要性=").append(channel == null ? "未建立" : channel.getImportance()).append('\n');
         } catch (RuntimeException e) { b.append("通知状态未知：").append(e).append('\n'); }
+        return b.toString();
+    }
+    private static String captureInternal(Context c, String game) {
+        StringBuilder b = new StringBuilder(runtime(c));
         PackageManager pm = c.getPackageManager();
         for (String pkg : new String[]{c.getPackageName(), MacroController.provider(c), game}) {
             if (pkg == null || pkg.isEmpty()) continue;
